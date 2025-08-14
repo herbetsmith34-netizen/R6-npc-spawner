@@ -1,0 +1,140 @@
+--=== LocalScript ===--
+-- Works in Roblox Studio or with executors (client-side only)
+
+-- Services
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local Workspace = game:GetService("Workspace")
+
+-- Create ScreenGui
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "HumanoidSpawnerGui"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+-- Main Frame
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 200, 0, 100)
+frame.Position = UDim2.new(0.5, -100, 0.5, -50)
+frame.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+frame.Active = true
+frame.Draggable = true
+frame.Parent = screenGui
+
+-- Frame corner
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 8)
+corner.Parent = frame
+
+-- Collapse Button
+local collapseButton = Instance.new("TextButton")
+collapseButton.Size = UDim2.new(0, 30, 0, 30)
+collapseButton.Position = UDim2.new(1, -35, 0, 5)
+collapseButton.Text = "-"
+collapseButton.TextScaled = true
+collapseButton.TextColor3 = Color3.new(1, 1, 1)
+collapseButton.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+collapseButton.Parent = frame
+
+local collapseCorner = Instance.new("UICorner")
+collapseCorner.CornerRadius = UDim.new(0, 6)
+collapseCorner.Parent = collapseButton
+
+-- Spawn Button
+local spawnButton = Instance.new("TextButton")
+spawnButton.Size = UDim2.new(1, -20, 0, 40)
+spawnButton.Position = UDim2.new(0, 10, 0, 40)
+spawnButton.Text = "Spawn NPC"
+spawnButton.TextColor3 = Color3.new(1, 1, 1)
+spawnButton.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
+spawnButton.Parent = frame
+
+local buttonCorner = Instance.new("UICorner")
+buttonCorner.CornerRadius = UDim.new(0, 6)
+buttonCorner.Parent = spawnButton
+
+-- Collapse Logic
+local isCollapsed = false
+collapseButton.MouseButton1Click:Connect(function()
+	if isCollapsed then
+		frame.Size = UDim2.new(0, 200, 0, 100)
+		spawnButton.Visible = true
+		collapseButton.Text = "-"
+	else
+		frame.Size = UDim2.new(0, 200, 0, 40)
+		spawnButton.Visible = false
+		collapseButton.Text = "+"
+	end
+	isCollapsed = not isCollapsed
+end)
+
+-- Part creation helper
+local function createPart(name, size, color, position, parent)
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = size
+	part.Position = position
+	part.BrickColor = BrickColor.new(color)
+	part.Anchored = false
+	part.CanCollide = true
+	part.Parent = parent
+	if name == "Head" then
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Head
+		mesh.Parent = part
+	end
+	return part
+end
+
+-- Motor joint helper
+local function motorize(part0, part1, c0, c1)
+	local motor = Instance.new("Motor6D")
+	motor.Part0 = part0
+	motor.Part1 = part1
+	motor.C0 = c0
+	motor.C1 = c1
+	motor.Parent = part0
+end
+
+-- Spawn NPC function
+local function spawnNPC()
+	local character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+
+	local spawnPos = root.Position + (root.CFrame.LookVector * 5)
+
+	local model = Instance.new("Model")
+	model.Name = "WalkingNPC"
+	model.Parent = Workspace
+
+	local humanoid = Instance.new("Humanoid")
+	humanoid.RigType = Enum.HumanoidRigType.R6
+	humanoid.Parent = model
+
+	-- Create body parts
+	local head = createPart("Head", Vector3.new(2, 1, 1), "Bright yellow", spawnPos + Vector3.new(0, 3, 0), model)
+	local torso = createPart("Torso", Vector3.new(2, 2, 1), "Bright blue", spawnPos + Vector3.new(0, 2, 0), model)
+	local leftArm = createPart("Left Arm", Vector3.new(1, 2, 1), "Bright yellow", spawnPos + Vector3.new(-1.5, 2, 0), model)
+	local rightArm = createPart("Right Arm", Vector3.new(1, 2, 1), "Bright yellow", spawnPos + Vector3.new(1.5, 2, 0), model)
+	local leftLeg = createPart("Left Leg", Vector3.new(1, 2, 1), "Bright blue", spawnPos + Vector3.new(-0.5, 0, 0), model)
+	local rightLeg = createPart("Right Leg", Vector3.new(1, 2, 1), "Bright blue", spawnPos + Vector3.new(0.5, 0, 0), model)
+
+	-- Joints
+	model.PrimaryPart = torso
+	motorize(torso, head, CFrame.new(0, 1, 0), CFrame.new(0, -0.5, 0))
+	motorize(torso, leftArm, CFrame.new(-1.5, 0.5, 0), CFrame.new(0, 0.5, 0))
+	motorize(torso, rightArm, CFrame.new(1.5, 0.5, 0), CFrame.new(0, 0.5, 0))
+	motorize(torso, leftLeg, CFrame.new(-0.5, -1, 0), CFrame.new(0, 1, 0))
+	motorize(torso, rightLeg, CFrame.new(0.5, -1, 0), CFrame.new(0, 1, 0))
+
+	-- Basic walking AI (no CoreModules)
+	task.spawn(function()
+		while model.Parent do
+			humanoid:Move(Vector3.new(math.random(-1, 1), 0, math.random(-1, 1)), true)
+			task.wait(2)
+		end
+	end)
+end
+
+spawnButton.MouseButton1Click:Connect(spawnNPC)
